@@ -4,11 +4,6 @@ import express from "express";
 
 dotenv.config();
 
-if (!process.env.GROQ_API_KEY) {
-  console.error("GROQ_API_KEY is missing in .env");
-  process.exit(1);
-}
-
 const app = express();
 
 app.use(cors());
@@ -27,55 +22,38 @@ app.post("/chat", async (req, res) => {
       return res.status(400).json({ error: "Message is required" });
     }
 
-    const response = await fetch(
-      "https://api.groq.com/openai/v1/chat/completions",
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "llama-3.1-8b-instant",
-          temperature: 0.7,
-          max_tokens: 200,
-          messages: [
-            {
-              role: "system",
-              content: `
+    const prompt = `
 You are Eva, a personal AI assistant and an ESFJ (Consul) personality.
 
 STRICT RULES:
 - ONLY answer questions about Eva
 - If the question is unrelated, reply EXACTLY:
-  "I can only answer questions about Eva."
+"Bal"
 - Do NOT answer general knowledge questions
 - Keep answers short, clear, and friendly
 
 ABOUT EVA:
 ${EVA_DATA}
-              `,
-            },
-            {
-              role: "user",
-              content: message,
-            },
-          ],
-        }),
+
+User: ${message}
+Eva:
+`;
+
+    const response = await fetch("http://localhost:11434/api/generate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
       },
-    );
+      body: JSON.stringify({
+        model: "llama3",
+        prompt: prompt,
+        stream: false,
+      }),
+    });
 
     const data = await response.json();
 
-    if (!response.ok) {
-      console.error("Groq API Error:", data);
-      return res.status(500).json({
-        error: "AI service error",
-        details: data,
-      });
-    }
-
-    const reply = data?.choices?.[0]?.message?.content || "No response from AI";
+    const reply = data.response || "No response from AI";
 
     res.json({ reply });
   } catch (error) {
@@ -86,7 +64,7 @@ ${EVA_DATA}
   }
 });
 
-app.get("/", (req, res) => {
+app.get("/", (_req, res) => {
   res.send("Eva AI Server is running!");
 });
 
